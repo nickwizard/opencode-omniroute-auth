@@ -32,6 +32,7 @@ export interface OmniRouteModel {
     attachment?: boolean;
     temperature?: boolean;
     toolcall?: boolean;
+    interleaved?: boolean | { field: 'reasoning_content' | 'reasoning_details' };
   };
 
   // Enriched fields from models.dev
@@ -39,6 +40,7 @@ export interface OmniRouteModel {
   reasoning?: boolean;
   attachment?: boolean;
   tool_call?: boolean;
+  interleaved?: boolean | { field: 'reasoning_content' | 'reasoning_details' };
 
   pricing?: {
     input?: number;
@@ -59,6 +61,7 @@ export interface OmniRouteModelMetadata {
   supportsTemperature?: boolean;
   supportsReasoning?: boolean;
   supportsAttachment?: boolean;
+  interleaved?: boolean | { field: 'reasoning_content' | 'reasoning_details' };
   pricing?: {
     input?: number;
     output?: number;
@@ -163,7 +166,7 @@ export interface OmniRouteProviderModel {
     toolcall: boolean;
     input: OmniRouteProviderModelModalities;
     output: OmniRouteProviderModelModalities;
-    interleaved: boolean;
+    interleaved: boolean | { field: 'reasoning_content' | 'reasoning_details' };
   };
   cost: {
     input: number;

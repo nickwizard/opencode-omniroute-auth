@@ -16,6 +16,7 @@ export interface ModelsDevModel {
   attachment?: boolean;
   reasoning?: boolean;
   tool_call?: boolean;
+  interleaved?: boolean | { field: 'reasoning_content' | 'reasoning_details' };
   structured_output?: boolean;
   temperature?: boolean;
   knowledge?: string;
@@ -421,6 +422,11 @@ export function modelsDevToMetadata(model: ModelsDevModel): OmniRouteModelMetada
   // Derive tool support from tool_call
   if (model.tool_call === true) {
     metadata.supportsTools = true;
+  }
+
+  // Interleaved support
+  if (model.interleaved !== undefined) {
+    metadata.interleaved = model.interleaved;
   }
 
   // Pricing

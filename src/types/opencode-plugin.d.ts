@@ -112,7 +112,7 @@ declare module '@opencode-ai/plugin' {
       toolcall: boolean;
       input: { text: boolean; audio: boolean; image: boolean; video: boolean; pdf: boolean };
       output: { text: boolean; audio: boolean; image: boolean; video: boolean; pdf: boolean };
-      interleaved: boolean;
+      interleaved: boolean | { field: 'reasoning_content' | 'reasoning_details' };
     };
     cost: { input: number; output: number; cache: { read: number; write: number } };
     limit: { context: number; output: number };

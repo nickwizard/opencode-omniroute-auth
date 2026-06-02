@@ -822,7 +822,7 @@ function toProviderModel(model: OmniRouteModel, baseUrl: string): OmniRouteProvi
         video: false,
         pdf: false,
       },
-      interleaved: false,
+      interleaved: model.interleaved ?? false,
     },
     cost: {
       input: model.pricing?.input ?? 0,

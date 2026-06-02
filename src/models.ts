@@ -95,6 +95,7 @@ function normalizeModel(model: OmniRouteModel): OmniRouteModel {
       model.supportsTemperature ??
       model.temperature ??
       capabilities.temperature,
+    interleaved: model.interleaved ?? capabilities.interleaved,
   };
 }
 
@@ -248,6 +249,9 @@ export function groupVariantModels(models: OmniRouteModel[]): OmniRouteModel[] {
       }
       if (model.supportsAttachment) {
         merged.supportsAttachment = true;
+      }
+      if (model.interleaved) {
+        merged.interleaved = model.interleaved;
       }
     }
 
@@ -493,6 +497,9 @@ function applyModelsDevMetadata(
       : {}),
     ...(model.supportsAttachment === undefined && best.attachment !== undefined
       ? { supportsAttachment: best.attachment }
+      : {}),
+    ...(model.interleaved === undefined && best.interleaved !== undefined
+      ? { interleaved: best.interleaved }
       : {}),
   };
 }
