@@ -150,6 +150,7 @@ export interface OmniRouteProviderModel {
   reasoning?: boolean;
   temperature?: boolean;
   tool_call?: boolean;
+  interleaved?: true | { field: 'reasoning_content' | 'reasoning_details' };
   modalities?: {
     input: readonly string[];
     output: readonly string[];

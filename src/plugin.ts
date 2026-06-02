@@ -82,6 +82,7 @@ export const OmniRouteAuthPlugin: Plugin = async (_input) => {
           supportsVision: model.supportsVision,
           supportsTools: model.supportsTools,
           supportsStreaming: model.supportsStreaming,
+          interleaved: model.interleaved,
           pricing: model.pricing,
         };
       }
@@ -673,6 +674,7 @@ const MODEL_METADATA_KEYS = [
   'supportsTemperature',
   'supportsReasoning',
   'supportsAttachment',
+  'interleaved',
   'pricing',
 ] as const satisfies readonly (keyof OmniRouteModelMetadata)[];
 
@@ -794,6 +796,7 @@ function toProviderModel(model: OmniRouteModel, baseUrl: string): OmniRouteProvi
     reasoning: supportsReasoning,
     temperature: supportsTemperature,
     tool_call: supportsTools,
+    interleaved: toProviderModelInterleaved(model.interleaved),
     modalities: {
       input: supportsVision ? ['text', 'image'] : ['text'],
       output: ['text'],
@@ -849,6 +852,15 @@ function toProviderModel(model: OmniRouteModel, baseUrl: string): OmniRouteProvi
           }
         : {},
   };
+}
+
+function toProviderModelInterleaved(
+  interleaved: OmniRouteModel['interleaved'],
+): OmniRouteProviderModel['interleaved'] {
+  if (interleaved === true || typeof interleaved === 'object') {
+    return interleaved;
+  }
+  return undefined;
 }
 
 function getModelFamily(modelId: string): string {

@@ -123,6 +123,148 @@ test('calculateLowestCommonCapabilities respects explicit attachment false', () 
   assert.equal(capabilities.supportsAttachment, false);
 });
 
+test('fetchModels enriches interleaved from models.dev', async () => {
+  let modelsDevCalls = 0;
+  const MODELS_DEV_URL = 'http://models-dev.test/interleaved.json';
+
+  global.fetch = async (input) => {
+    const url = input instanceof Request ? input.url : input.toString();
+
+    if (url.includes('/v1/models')) {
+      return new Response(JSON.stringify({
+        object: 'list',
+        data: [{
+          id: 'test-provider/reasoning-model',
+          object: 'model',
+          capabilities: {
+            vision: false,
+            tool_calling: true,
+            reasoning: true,
+            attachment: false,
+            temperature: true,
+          },
+          context_length: 200000,
+          max_output_tokens: 32000,
+          family: 'reasoning-model',
+        }],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (url === MODELS_DEV_URL) {
+      modelsDevCalls++;
+      return new Response(JSON.stringify({
+        'test-provider': {
+          id: 'test-provider',
+          models: {
+            'reasoning-model': {
+              id: 'reasoning-model',
+              name: 'Reasoning Model',
+              reasoning: true,
+              tool_call: true,
+              interleaved: { field: 'reasoning_content' },
+              temperature: true,
+              limit: { context: 200000, output: 32000 },
+            },
+          },
+        },
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  };
+
+  const config = {
+    ...CONFIG,
+    modelsDev: {
+      url: MODELS_DEV_URL,
+      cacheTtl: 60000,
+    },
+  };
+
+  const models = await fetchModels(config, CONFIG.apiKey, true);
+
+  const reasoningModel = models.find(m => m.id === 'test-provider/reasoning-model');
+  assert.ok(reasoningModel, 'reasoning-model should be found');
+  assert.deepStrictEqual(reasoningModel.interleaved, { field: 'reasoning_content' }, 'interleaved should be enriched from models.dev');
+  assert.equal(modelsDevCalls, 1, 'models.dev should be fetched');
+});
+
+test('fetchModels does not override existing interleaved from API with models.dev', async () => {
+  let modelsDevCalls = 0;
+  const MODELS_DEV_URL = 'http://models-dev.test/interleaved-existing.json';
+
+  global.fetch = async (input) => {
+    const url = input instanceof Request ? input.url : input.toString();
+
+    if (url.includes('/v1/models')) {
+      return new Response(JSON.stringify({
+        object: 'list',
+        data: [{
+          id: 'test-provider/reasoning-model',
+          object: 'model',
+          capabilities: {
+            vision: false,
+            tool_calling: true,
+            reasoning: true,
+            attachment: false,
+            temperature: true,
+            interleaved: { field: 'reasoning_details' },
+          },
+          context_length: 200000,
+          max_output_tokens: 32000,
+          family: 'reasoning-model',
+        }],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (url === MODELS_DEV_URL) {
+      modelsDevCalls++;
+      return new Response(JSON.stringify({
+        'test-provider': {
+          id: 'test-provider',
+          models: {
+            'reasoning-model': {
+              id: 'reasoning-model',
+              name: 'Reasoning Model',
+              interleaved: { field: 'reasoning_content' },
+              limit: { context: 200000, output: 32000 },
+            },
+          },
+        },
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  };
+
+  const config = {
+    ...CONFIG,
+    modelsDev: {
+      url: MODELS_DEV_URL,
+      cacheTtl: 60000,
+    },
+  };
+
+  const models = await fetchModels(config, CONFIG.apiKey, true);
+
+  const reasoningModel = models.find(m => m.id === 'test-provider/reasoning-model');
+  assert.ok(reasoningModel, 'reasoning-model should be found');
+  // API value takes precedence (enrichment skips if model.interleaved is already defined)
+  assert.deepStrictEqual(reasoningModel.interleaved, { field: 'reasoning_details' }, 'existing interleaved from API should not be overridden');
+});
+
 test('fetchModels uses different cache for different modelsDev configs', async () => {
   let calls = 0;
   global.fetch = async (input) => {
@@ -163,6 +305,41 @@ test('calculateLowestCommonCapabilities produces identical output for single mod
   assert.equal(single.supportsTemperature, combo.supportsTemperature);
   assert.equal(single.supportsReasoning, combo.supportsReasoning);
   assert.equal(single.supportsAttachment, combo.supportsAttachment);
+});
+
+test('calculateLowestCommonCapabilities passes interleaved for single model', () => {
+  const capabilities = calculateLowestCommonCapabilities([
+    { id: 'reasoning-model', interleaved: { field: 'reasoning_content' } },
+  ]);
+
+  assert.deepStrictEqual(capabilities.interleaved, { field: 'reasoning_content' });
+});
+
+test('calculateLowestCommonCapabilities keeps interleaved when all models share the same value', () => {
+  const capabilities = calculateLowestCommonCapabilities([
+    { id: 'model-a', interleaved: { field: 'reasoning_content' } },
+    { id: 'model-b', interleaved: { field: 'reasoning_content' } },
+  ]);
+
+  assert.deepStrictEqual(capabilities.interleaved, { field: 'reasoning_content' });
+});
+
+test('calculateLowestCommonCapabilities omits interleaved when values differ', () => {
+  const capabilities = calculateLowestCommonCapabilities([
+    { id: 'model-a', interleaved: { field: 'reasoning_content' } },
+    { id: 'model-b', interleaved: { field: 'reasoning_details' } },
+  ]);
+
+  assert.equal(capabilities.interleaved, undefined);
+});
+
+test('calculateLowestCommonCapabilities omits interleaved when some models lack it', () => {
+  const capabilities = calculateLowestCommonCapabilities([
+    { id: 'model-a', interleaved: { field: 'reasoning_content' } },
+    { id: 'model-b' },
+  ]);
+
+  assert.equal(capabilities.interleaved, undefined);
 });
 
 // Task 17: Temperature/Reasoning Combo Tests

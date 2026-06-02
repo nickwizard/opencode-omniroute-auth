@@ -443,6 +443,17 @@ export function modelsDevToMetadata(model: ModelsDevModel): OmniRouteModelMetada
   return metadata;
 }
 
+function isSameInterleavedValue(
+  a: ModelsDevModel['interleaved'],
+  b: ModelsDevModel['interleaved'],
+): boolean {
+  if (a === b) return true;
+  if (typeof a === 'object' && typeof b === 'object' && a !== null && b !== null) {
+    return a.field === b.field;
+  }
+  return false;
+}
+
 /**
  * Calculate lowest common capabilities from multiple models.dev entries
  * Uses MIN for numeric limits (context, maxTokens) and EVERY for booleans
@@ -470,6 +481,8 @@ export function calculateLowestCommonCapabilities(
   let allSupportAttachment = true;
   let hasAttachmentMetadata = false;
   let allSupportStreaming = true;
+  let interleaved: ModelsDevModel['interleaved'] | undefined;
+  let interleavedConsistent = true;
 
   for (const model of models) {
     // Context window: use minimum
@@ -509,6 +522,20 @@ export function calculateLowestCommonCapabilities(
       hasAttachmentMetadata = true;
       allSupportAttachment = allSupportAttachment && model.attachment;
     }
+
+    // Interleaved: consistent only if all have same value
+    if (model.interleaved !== undefined) {
+      if (interleaved === undefined) {
+        interleaved = typeof model.interleaved === 'object'
+          ? { field: model.interleaved.field }
+          : model.interleaved;
+      } else if (!isSameInterleavedValue(model.interleaved, interleaved)) {
+        interleavedConsistent = false;
+      }
+    } else if (interleaved !== undefined) {
+      // Some model has interleaved and another doesn't — inconsistent
+      interleavedConsistent = false;
+    }
   }
 
   const result: OmniRouteModelMetadata = {};
@@ -545,6 +572,10 @@ export function calculateLowestCommonCapabilities(
     result.supportsAttachment = true;
   } else if (hasAttachmentMetadata) {
     result.supportsAttachment = false;
+  }
+
+  if (interleaved !== undefined && interleavedConsistent) {
+    result.interleaved = interleaved;
   }
 
   // Streaming is generally supported by all modern models
