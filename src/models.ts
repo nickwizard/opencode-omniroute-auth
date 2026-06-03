@@ -480,6 +480,9 @@ function applyModelsDevMetadata(
     ...(model.maxTokens === undefined && best.limit?.output !== undefined
       ? { maxTokens: best.limit.output }
       : {}),
+    ...(model.family === undefined && best.family !== undefined
+      ? { family: best.family }
+      : {}),
     ...(model.supportsVision === undefined && best.modalities?.input?.includes('image')
       ? { supportsVision: true }
       : {}),
@@ -559,4 +562,3 @@ function lookupModelsDevModel(
 
   return undefined;
 }
-

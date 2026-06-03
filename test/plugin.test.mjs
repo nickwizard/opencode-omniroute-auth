@@ -421,6 +421,7 @@ test('provider hook applies modelMetadata overrides before converting models', a
         apiMode: 'chat',
         modelMetadata: {
           'codex/gpt-5.5': {
+            family: 'gpt',
             contextWindow: 512000,
           },
         },
@@ -431,6 +432,7 @@ test('provider hook applies modelMetadata overrides before converting models', a
   );
 
   assert.equal(result['codex/gpt-5.5'].limit.context, 512000);
+  assert.equal(result['codex/gpt-5.5'].family, 'gpt');
 });
 
 test('provider hook applies array literal alias block to canonical fetched model', async () => {

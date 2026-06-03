@@ -74,6 +74,7 @@ export const OmniRouteAuthPlugin: Plugin = async (_input) => {
         // Use canonical ID for metadata keys to match user config
         const metadataKey = resolveProviderAliasForMetadata(model.id);
         generatedModelMetadata[metadataKey] = {
+          family: model.family,
           contextWindow: model.contextWindow,
           maxTokens: model.maxTokens,
           supportsTemperature: model.supportsTemperature,
@@ -666,6 +667,7 @@ function metadataMatcherMatches(match: unknown, modelId: string): boolean {
 const MODEL_METADATA_KEYS = [
   'name',
   'description',
+  'family',
   'contextWindow',
   'maxTokens',
   'supportsStreaming',
@@ -750,6 +752,9 @@ function isValidModelMetadata(value: unknown): { valid: boolean; field?: string 
   if ('description' in value && typeof value.description !== 'string') {
     return { valid: false, field: 'description' };
   }
+  if ('family' in value && typeof value.family !== 'string') {
+    return { valid: false, field: 'family' };
+  }
   if ('pricing' in value) {
     const pricing = value.pricing;
     if (!isRecord(pricing)) {
@@ -790,7 +795,7 @@ function toProviderModel(model: OmniRouteModel, baseUrl: string): OmniRouteProvi
     id: model.id,
     name: model.name || model.id,
     providerID: OMNIROUTE_PROVIDER_ID,
-    family: getModelFamily(model.id),
+    family: model.family ?? getModelFamily(model.id),
     release_date: '',
     attachment: supportsAttachment,
     reasoning: supportsReasoning,

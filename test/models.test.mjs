@@ -145,7 +145,6 @@ test('fetchModels enriches interleaved from models.dev', async () => {
           },
           context_length: 200000,
           max_output_tokens: 32000,
-          family: 'reasoning-model',
         }],
       }), {
         status: 200,
@@ -162,6 +161,7 @@ test('fetchModels enriches interleaved from models.dev', async () => {
             'reasoning-model': {
               id: 'reasoning-model',
               name: 'Reasoning Model',
+              family: 'reasoning-family',
               reasoning: true,
               tool_call: true,
               interleaved: { field: 'reasoning_content' },
@@ -191,6 +191,7 @@ test('fetchModels enriches interleaved from models.dev', async () => {
 
   const reasoningModel = models.find(m => m.id === 'test-provider/reasoning-model');
   assert.ok(reasoningModel, 'reasoning-model should be found');
+  assert.equal(reasoningModel.family, 'reasoning-family', 'family should be enriched from models.dev');
   assert.deepStrictEqual(reasoningModel.interleaved, { field: 'reasoning_content' }, 'interleaved should be enriched from models.dev');
   assert.equal(modelsDevCalls, 1, 'models.dev should be fetched');
 });
@@ -218,7 +219,7 @@ test('fetchModels does not override existing interleaved from API with models.de
           },
           context_length: 200000,
           max_output_tokens: 32000,
-          family: 'reasoning-model',
+          family: 'api-family',
         }],
       }), {
         status: 200,
@@ -235,6 +236,7 @@ test('fetchModels does not override existing interleaved from API with models.de
             'reasoning-model': {
               id: 'reasoning-model',
               name: 'Reasoning Model',
+              family: 'models-dev-family',
               interleaved: { field: 'reasoning_content' },
               limit: { context: 200000, output: 32000 },
             },
@@ -261,6 +263,7 @@ test('fetchModels does not override existing interleaved from API with models.de
 
   const reasoningModel = models.find(m => m.id === 'test-provider/reasoning-model');
   assert.ok(reasoningModel, 'reasoning-model should be found');
+  assert.equal(reasoningModel.family, 'api-family', 'existing family from API should not be overridden');
   // API value takes precedence (enrichment skips if model.interleaved is already defined)
   assert.deepStrictEqual(reasoningModel.interleaved, { field: 'reasoning_details' }, 'existing interleaved from API should not be overridden');
 });

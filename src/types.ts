@@ -5,6 +5,7 @@ export interface OmniRouteModel {
   id: string;
   name: string;
   description?: string;
+  family?: string;
 
   // OmniRoute native fields (camelCase from API)
   contextWindow?: number;
@@ -53,6 +54,7 @@ export interface OmniRouteModel {
 export interface OmniRouteModelMetadata {
   name?: string;
   description?: string;
+  family?: string;
   contextWindow?: number;
   maxTokens?: number;
   supportsStreaming?: boolean;
