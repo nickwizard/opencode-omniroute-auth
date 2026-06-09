@@ -15,7 +15,7 @@ import {
   resolveModelAlias,
 } from './models-dev.js';
 import type { ModelsDevIndex, ModelsDevModel } from './models-dev.js';
-import { enrichComboModels, clearComboCache, splitModelId } from './omniroute-combos.js';
+import { enrichComboModels, clearComboCache, sanitizeForLog, splitModelId } from './omniroute-combos.js';
 import { warn, debug } from './logger.js';
 
 /**
@@ -64,6 +64,7 @@ function normalizeModel(model: OmniRouteModel): OmniRouteModel {
     id: model.id,
     name: model.name || model.id,
     description: model.description || `OmniRoute model: ${model.id}`,
+    family: model.family ?? capabilities.family,
 
     // Context limits: prefer explicit camelCase, fallback to snake_case
     contextWindow:
@@ -283,22 +284,27 @@ export async function fetchModels(
       config.modelCacheTtl && config.modelCacheTtl > 0 ? config.modelCacheTtl : MODEL_CACHE_TTL;
 
     const cached = modelCache.get(cacheKey);
+    const cacheAge = cached ? Date.now() - cached.timestamp : null;
+    debug(
+      `Provider model cache check: hasCache=${cached !== undefined}, age=${cacheAge ?? 'N/A'}ms, ttl=${cacheTtl}ms`,
+    );
     if (cached && Date.now() - cached.timestamp < cacheTtl) {
-      debug('Using cached models');
+      debug(`Using cached provider models: count=${cached.models.length}`);
       return cached.models;
     }
   } else {
-    debug('Forcing model refresh');
+    debug('Forcing provider model refresh');
   }
 
   // Use default baseUrl if not provided to prevent undefined URL
   const baseUrl = config.baseUrl || OMNIROUTE_ENDPOINTS.BASE_URL;
   const modelsUrl = `${baseUrl}${OMNIROUTE_ENDPOINTS.MODELS}`;
 
-  debug(`Fetching models from ${modelsUrl}`);
+  debug(`Provider model fetch started: url=${sanitizeForLog(modelsUrl)}`);
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+  const fetchStart = Date.now();
 
   try {
     const response = await fetch(modelsUrl, {
@@ -310,6 +316,10 @@ export async function fetchModels(
       },
       signal: controller.signal,
     });
+    const responseElapsed = Date.now() - fetchStart;
+    debug(
+      `Provider model fetch response: status=${response.status}, ok=${response.ok}, elapsed=${responseElapsed}ms`,
+    );
 
     if (!response.ok) {
       // Sanitize error - only log status, not response body
@@ -319,6 +329,7 @@ export async function fetchModels(
 
     // Parse and validate response structure before type casting
     const rawData = await response.json();
+    debug(`Provider model response parsed: elapsed=${Date.now() - fetchStart}ms`);
 
     // Runtime validation to ensure API returns expected structure
     if (!rawData || typeof rawData !== 'object' || !Array.isArray(rawData.data)) {
@@ -332,18 +343,27 @@ export async function fetchModels(
     }
 
     const data = rawData as OmniRouteModelsResponse;
+    const providerModelCount = data.data.length;
 
     // Transform and validate models - filter out invalid entries
-    const rawModels = data.data
-      .filter(
-        (model): model is OmniRouteModel =>
-          model !== null && model !== undefined && typeof model.id === 'string',
-      )
-      .map(normalizeModel);
+    const validModelEntries = data.data.filter(
+      (model): model is OmniRouteModel =>
+        model !== null && model !== undefined && typeof model.id === 'string',
+    );
+    const invalidModelCount = providerModelCount - validModelEntries.length;
+    debug(
+      `Provider model response validated: total=${providerModelCount}, valid=${validModelEntries.length}, invalid=${invalidModelCount}`,
+    );
+
+    const rawModels = validModelEntries.map(normalizeModel);
+    debug(`Provider models normalized: count=${rawModels.length}`);
 
     const dedupedModels = deduplicateModels(rawModels);
+    debug(`Provider models deduplicated: before=${rawModels.length}, after=${dedupedModels.length}`);
     const groupedModels = groupVariantModels(dedupedModels);
+    debug(`Provider models grouped: before=${dedupedModels.length}, after=${groupedModels.length}`);
     const models = await enrichModelMetadata(groupedModels, config);
+    debug(`Provider models enriched: before=${groupedModels.length}, after=${models.length}`);
 
     // Update cache
     modelCache.set(cacheKey, {
@@ -351,20 +371,23 @@ export async function fetchModels(
       timestamp: Date.now(),
     });
 
-    debug(`Successfully fetched ${models.length} models`);
+    debug(`Provider model fetch completed: count=${models.length}, elapsed=${Date.now() - fetchStart}ms`);
     return models;
   } catch (error) {
     warn(`Error fetching models: ${error}`);
+    debug(`Provider model fetch failed: elapsed=${Date.now() - fetchStart}ms`);
 
     // Return cached models if available (even if expired)
     const cached = modelCache.get(cacheKey);
     if (cached) {
-      debug('Returning expired cached models as fallback');
+      debug(
+        `Returning expired cached provider models as fallback: count=${cached.models.length}, age=${Date.now() - cached.timestamp}ms`,
+      );
       return cached.models;
     }
 
     // Return default models as last resort
-    debug('Returning default models as fallback');
+    debug(`Returning default provider models as fallback: count=${(config.defaultModels || OMNIROUTE_DEFAULT_MODELS).length}`);
     return config.defaultModels || OMNIROUTE_DEFAULT_MODELS;
   } finally {
     // Always clear the timeout to prevent memory leaks

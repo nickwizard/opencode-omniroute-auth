@@ -268,6 +268,90 @@ test('fetchModels does not override existing interleaved from API with models.de
   assert.deepStrictEqual(reasoningModel.interleaved, { field: 'reasoning_details' }, 'existing interleaved from API should not be overridden');
 });
 
+test('fetchModels preserves calculated interleaved capability for combo models', async () => {
+  const MODELS_DEV_URL = 'http://models-dev.test/combo-interleaved.json';
+
+  global.fetch = async (input) => {
+    const url = input instanceof Request ? input.url : input.toString();
+
+    if (url.includes('/v1/models')) {
+      return new Response(JSON.stringify({
+        object: 'list',
+        data: [{
+          id: 'combo/kimi-stack',
+          object: 'model',
+          context_length: 200000,
+          max_output_tokens: 32000,
+        }],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (url.endsWith('/api/combos')) {
+      return new Response(JSON.stringify({
+        combos: [{
+          id: 'combo-1',
+          name: 'combo/kimi-stack',
+          models: ['kmc/kimi-model-a', 'kmc/kimi-model-b'],
+          strategy: 'priority',
+          config: {},
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        }],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (url === MODELS_DEV_URL) {
+      return new Response(JSON.stringify({
+        moonshotai: {
+          id: 'moonshotai',
+          models: {
+            'kimi-model-a': {
+              id: 'kimi-model-a',
+              name: 'Kimi Model A',
+              interleaved: { field: 'reasoning_content' },
+              limit: { context: 200000, output: 32000 },
+            },
+            'kimi-model-b': {
+              id: 'kimi-model-b',
+              name: 'Kimi Model B',
+              interleaved: { field: 'reasoning_content' },
+              limit: { context: 200000, output: 32000 },
+            },
+          },
+        },
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  };
+
+  const models = await fetchModels({
+    ...CONFIG,
+    modelsDev: {
+      url: MODELS_DEV_URL,
+      cacheTtl: 60000,
+    },
+  }, CONFIG.apiKey, true);
+
+  const comboModel = models.find(m => m.id === 'combo/kimi-stack');
+  assert.ok(comboModel, 'combo model should be found');
+  assert.equal(comboModel.family, 'combo/kimi-stack', 'combo family should default to incoming combo id');
+  assert.deepStrictEqual(
+    comboModel.interleaved,
+    { field: 'reasoning_content' },
+    'combo should keep calculated interleaved capability',
+  );
+});
+
 test('fetchModels uses different cache for different modelsDev configs', async () => {
   let calls = 0;
   global.fetch = async (input) => {
@@ -478,6 +562,7 @@ test('normalizeModel reads snake_case fields', async () => {
               context_length: 128000,
               max_output_tokens: 4096,
               capabilities: {
+                family: 'model-1-family',
                 vision: true,
                 tool_calling: true,
                 reasoning: true,
@@ -497,6 +582,7 @@ test('normalizeModel reads snake_case fields', async () => {
   assert.ok(model, 'Model should be found');
   assert.equal(model.contextWindow, 128000, 'Should read context_length');
   assert.equal(model.maxTokens, 4096, 'Should read max_output_tokens');
+  assert.equal(model.family, 'model-1-family', 'Should read capabilities.family');
   assert.equal(model.supportsVision, true, 'Should read capabilities.vision');
   assert.equal(model.supportsTools, true, 'Should read capabilities.tool_calling');
   assert.equal(model.supportsReasoning, true, 'Should read capabilities.reasoning');

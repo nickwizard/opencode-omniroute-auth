@@ -34,6 +34,7 @@ export interface OmniRouteModel {
     temperature?: boolean;
     toolcall?: boolean;
     interleaved?: boolean | { field: 'reasoning_content' | 'reasoning_details' };
+    family?: string;
   };
 
   // Enriched fields from models.dev

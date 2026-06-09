@@ -261,16 +261,16 @@ export async function calculateModelCapabilities(
   config: OmniRouteConfig,
   modelsDevIndex: ModelsDevIndex | null,
 ): Promise<OmniRouteModelMetadata> {
-  // If not a combo model and already has capabilities, use existing
-  if (model.contextWindow !== undefined && model.maxTokens !== undefined) {
-    return {};
-  }
-
   // Resolve underlying models
   const underlyingModels = await resolveUnderlyingModels(model.id, config);
 
   // If it's not a combo (single model), just look it up directly
   if (underlyingModels.length === 1 && underlyingModels[0] === model.id) {
+    // If not a combo model and already has capabilities, use existing
+    if (model.contextWindow !== undefined && model.maxTokens !== undefined) {
+      return {};
+    }
+
     const match = lookupModelInIndex(model.id, modelsDevIndex, config);
     if (match) {
       return modelsDevToMetadata(match);
@@ -310,7 +310,12 @@ export async function calculateModelCapabilities(
   const capabilities = calculateLowestCommonCapabilities(resolvedModels);
 
   debug(
-    `Calculated capabilities for "${sanitizeForLog(model.id)}": context=${capabilities.contextWindow ?? 'N/A'}, maxTokens=${capabilities.maxTokens ?? 'N/A'}, vision=${capabilities.supportsVision ?? false}, tools=${capabilities.supportsTools ?? false}`,
+    `Calculated capabilities for "${sanitizeForLog(model.id)}": ` +
+      `context=${capabilities.contextWindow ?? 'N/A'}, ` +
+      `maxTokens=${capabilities.maxTokens ?? 'N/A'}, ` +
+      `vision=${capabilities.supportsVision ?? false}, ` +
+      `tools=${capabilities.supportsTools ?? false}, ` +
+      `interleaved=${JSON.stringify(capabilities.interleaved ?? false)}`,
   );
 
   return capabilities;
@@ -366,6 +371,7 @@ export async function enrichComboModels(
       // Merge capabilities with existing model data (capabilities take precedence)
       return {
         ...model,
+        ...(model.family === undefined ? { family: model.id } : {}),
         ...(capabilities.name !== undefined ? { name: capabilities.name } : {}),
         ...(capabilities.contextWindow !== undefined ? { contextWindow: capabilities.contextWindow } : {}),
         ...(capabilities.maxTokens !== undefined ? { maxTokens: capabilities.maxTokens } : {}),
@@ -381,6 +387,7 @@ export async function enrichComboModels(
           ? { supportsAttachment: capabilities.supportsAttachment }
           : {}),
         ...(capabilities.supportsStreaming !== undefined ? { supportsStreaming: capabilities.supportsStreaming } : {}),
+        ...(capabilities.interleaved !== undefined ? { interleaved: capabilities.interleaved } : {}),
         ...(capabilities.pricing !== undefined ? { pricing: { ...model.pricing, ...capabilities.pricing } } : {}),
       };
     }),
