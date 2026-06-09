@@ -96,4 +96,6 @@ export const PROVIDER_ALIAS_TO_CANONICAL: Record<string, string> = {
   cx: 'codex',
   kr: 'kiro',
   if: 'qoder',
+  oc: 'opencode',
+  'opencode-zen': 'opencode',
 };
